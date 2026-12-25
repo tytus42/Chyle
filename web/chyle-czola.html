@@ -58,6 +58,9 @@ body.sheet-open .screen{overflow:hidden}
 .setbtn{display:flex;align-items:center;justify-content:center;gap:10px;flex:none;background:var(--paper)}
 .setbtn svg{width:24px;height:24px;stroke-width:2.2}
 .sheet .box.fixed{height:92%}
+.seg[data-seg="time"],.seg[data-seg="wordTime"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg[data-seg="time"] button,.seg[data-seg="wordTime"] button{min-width:0}
+@media (min-width:640px){.seg[data-seg="time"],.seg[data-seg="wordTime"]{grid-template-columns:repeat(8,minmax(0,1fr))}}
 .stack{display:grid}
 .stack>*{grid-area:1/1}
 .stack>.off{visibility:hidden}
@@ -393,8 +396,8 @@ function openSetup(cat){
     <h3>${esc(cat.name)}</h3>
     <div class="field"><span class="lbl">Rodzaj rundy</span>${seg("rtype",[["time","Na czas"],["count","10 haseł"]],prefs.rtype)}<p class="hint stack" id="rtHint"><span data-k="time"></span><span data-k="count">Każde hasło ma własny czas. Gdy minie, hasło przechodzi jako pas.</span></p></div>
     <div class="stack" id="rtFields">
-      <div class="field" data-k="time"><span class="lbl">Czas rundy</span>${seg("time",[[30,"30 s"],[60,"60 s"],[90,"90 s"],[120,"120 s"]],prefs.time)}</div>
-      <div class="field" data-k="count"><span class="lbl">Czas na jedno hasło</span>${seg("wordTime",[[5,"5 s"],[10,"10 s"],[15,"15 s"],[20,"20 s"],[30,"30 s"]],prefs.wordTime)}</div>
+      <div class="field" data-k="time"><span class="lbl">Czas rundy</span>${seg("time",[15,30,45,60,75,90,105,120].map(n=>[n,n+" s"]),prefs.time)}</div>
+      <div class="field" data-k="count"><span class="lbl">Czas na jedno hasło</span>${seg("wordTime",[5,10,15,20,30,60,90,120].map(n=>[n,n+" s"]),prefs.wordTime)}</div>
     </div>
     <div class="field"><span class="lbl">Tryb</span>${seg("mode",[["quick","Szybka gra"],["teams","Drużyny"],["players","Gracze"]],prefs.mode)}<p class="hint stack" id="modeHint">${Object.entries(hints).map(([k,t])=>`<span data-k="${k}">${t}</span>`).join("")}</p></div>
     <div id="partBox"></div>
@@ -546,7 +549,7 @@ function loop(){
   if(!R.locked||!R.count){
     const end=R.count?R.wordEnd:R.end,total=(R.count?G.wordTime:G.time)*1000,warn=R.count?3:5;
     const left=Math.max(0,end-now);const s=Math.ceil(left/1000);
-    const t=$("timer");t.textContent=s>=60?`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`:s;t.classList.toggle("low",s<=warn);
+    const t=$("timer");t.textContent=s;t.classList.toggle("low",s<=warn);
     $("bar").style.width=(left/total*100)+"%";
     if(s<=warn&&s>0&&s!==R.lastTick){R.lastTick=s;sfx.tick()}
     if(left<=0){
