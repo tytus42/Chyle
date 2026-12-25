@@ -41,5 +41,5 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest chyle-czola.apk \
             --target "${{ github.sha }}" \
-            --title "Chylę czoła (wersja 1.0.${{ github.run_number }})" \
+            --title "Chylę czoła (wersja 1.0.$((100 + ${{ github.run_number }})))" \
             --notes "Pobierz chyle-czola.apk na telefonie z Androidem i zainstaluj."
