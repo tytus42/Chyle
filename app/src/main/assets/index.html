@@ -64,9 +64,10 @@ body.sheet-open .screen{overflow:hidden}
 .setbtn{display:flex;align-items:center;justify-content:center;gap:10px;flex:none;background:var(--paper)}
 .setbtn svg{width:24px;height:24px;stroke-width:2.2}
 .sheet .box.fixed{height:92%}
-.seg[data-seg="time"],.seg[data-seg="wordTime"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg[data-seg="time"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg[data-seg="wordTime"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .seg[data-seg="time"] button,.seg[data-seg="wordTime"] button{min-width:0}
-@media (min-width:640px){.seg[data-seg="time"],.seg[data-seg="wordTime"]{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (min-width:640px){.seg[data-seg="time"]{grid-template-columns:repeat(6,minmax(0,1fr))}.seg[data-seg="wordTime"]{grid-template-columns:repeat(8,minmax(0,1fr))}}
 .stack{display:grid}
 .stack>*{grid-area:1/1}
 .stack>.off{visibility:hidden}
@@ -95,7 +96,16 @@ body.sheet-open .screen{overflow:hidden}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--gold);transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
 .hint{font-size:13.5px;margin:0;color:var(--muted)}
 .plist{display:flex;flex-direction:column;gap:8px}
-.prow{display:flex;gap:8px}
+.prow{display:flex;gap:8px;position:relative}
+.grip{flex:none;width:46px;border:var(--b);background:var(--paper);box-shadow:var(--sh-sm);display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.grip svg{width:13px;height:21px;fill:currentColor;pointer-events:none}
+.plist.sorting .prow{transition:transform .12s}
+.plist .prow.drag{transition:none;z-index:2;filter:drop-shadow(4px 4px 0 var(--ink))}
+.prow.drag .grip{background:var(--ink);color:var(--gold);cursor:grabbing}
+.pname{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;border:var(--b);background:#fff;padding:11px 12px;font-weight:700}
+.pname span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pname em{flex:none;font-style:normal;font-family:var(--mono);font-size:11px;font-weight:800;text-transform:uppercase;border:2px solid var(--ink);padding:1px 6px;background:var(--paper)}
+.pname em.now{background:var(--ink);color:var(--gold)}
 .prow input{flex:1;min-width:0}
 input[type=text],textarea{background:#fff;border:var(--b);padding:11px 12px;width:100%;font-weight:500}
 input[type=text]:focus,textarea:focus{outline:none;box-shadow:var(--sh-sm);background:#fffbe0}
@@ -121,6 +131,9 @@ textarea{min-height:180px;resize:vertical;line-height:1.5}
 #ready{background:var(--c,var(--bg))}
 .who{font-family:var(--mono);font-size:clamp(13px,3.4vw,16px);font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--paper);border:var(--b);padding:5px 12px;box-shadow:var(--sh-sm)}
 .who b{background:var(--ink);color:var(--gold);padding:0 6px}
+.whorow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 18px}
+#ready .link{align-self:center;text-decoration-color:var(--ink)}
+@media (orientation:landscape) and (max-height:480px){#ready{gap:12px}#ready .forehead{display:none}#ready .big{font-size:clamp(32px,14vh,60px)}}
 .big{font-family:var(--display);font-weight:var(--dw,800);font-size:clamp(34px,10vw,72px);line-height:.95;margin:0;letter-spacing:-.03em;text-wrap:balance}
 .forehead{width:min(240px,58vw);aspect-ratio:16/9;border:var(--b);background:var(--paper);box-shadow:var(--sh);display:grid;place-items:center;font-family:var(--mono);font-weight:800;font-size:15px;letter-spacing:.06em;animation:bob 1.8s ease-in-out infinite}
 @keyframes bob{50%{transform:rotate(-4deg) translateY(-4px)}}
@@ -214,7 +227,7 @@ textarea{min-height:180px;resize:vertical;line-height:1.5}
 
 <!-- READY -->
 <section class="stage" id="ready" hidden>
-  <div class="who" id="readyWho"></div>
+  <div class="whorow" id="whoRow"><div class="who" id="readyWho"></div><button class="link" id="readyOrder">Zmień kolejność</button></div>
   <div class="forehead">NA CZOŁO</div>
   <p class="big" id="readyCat"></p>
   <div class="legend">
@@ -318,8 +331,18 @@ const CATS=[
 /* ---------- storage (safe) ---------- */
 const store={get(k,d){try{const v=localStorage.getItem("chc_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("chc_"+k,JSON.stringify(v))}catch(e){}}};
 let custom=store.get("custom",[]);
-let prefs=Object.assign({time:60,mode:"quick",rounds:2,sound:true,vibe:true,invert:false,mixed:true,control:null,rtype:"time",wordTime:15,teams:["Drużyna 1","Drużyna 2"],players:["Gracz 1","Gracz 2","Gracz 3"]},store.get("prefs",{}));
+let prefs=Object.assign({mode:"quick",rounds:2,sound:true,vibe:true,invert:false,mixed:true,control:null,rtype:"time",teams:["Drużyna 1","Drużyna 2"],players:["Gracz 1","Gracz 2","Gracz 3"]},store.get("prefs",{}));
 if(!prefs.control)prefs.control=prefs.mixed===false?"tilt":"mixed";
+/* Times in seconds. Describing, miming and humming take different time per word, so each kind keeps its own choice. */
+const ROUND_S=[30,45,60,75,90,120],WORD_S=[15,20,25,30,45,60,90,120];
+const KIND={kalambury:"show",swietakalambury:"show",nucenie:"hum",swietanucenie:"hum"};
+const kindOf=cat=>KIND[cat.id]||"tell";
+{ const std={tell:{round:60,word:20},show:{round:90,word:45},hum:{round:90,word:30}},had=prefs.times||{};
+  const near=(v,l,d)=>v>0?l.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a):d;
+  /* choices saved before this version were shared by all categories */
+  if(!had.tell)had.tell={round:prefs.time,word:prefs.wordTime};
+  prefs.times={};for(const k in std){const h=had[k]||{};prefs.times[k]={round:near(h.round,ROUND_S,std[k].round),word:near(h.word,WORD_S,std[k].word)}}
+  delete prefs.time;delete prefs.wordTime; }
 const CTRL={
   mixed:{ok:"Przechyl: <b>zgadnięte</b>",pass:"Dotknij ekranu: <i>pas</i>",hint:"Przechyl telefon w dowolną stronę przy zgadnięciu, dotknij ekranu przy pasie.",
     ready:"Po każdym haśle wróć do pionu."},
@@ -394,41 +417,87 @@ document.addEventListener("keydown",e=>{
 function seg(name,opts,val){return `<div class="seg" data-seg="${name}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(v)===String(val)}">${l}</button>`).join("")}</div>`}
 function bindSeg(box,name,cb){box.querySelectorAll(`[data-seg="${name}"] button`).forEach(b=>b.addEventListener("click",()=>{box.querySelectorAll(`[data-seg="${name}"] button`).forEach(x=>x.setAttribute("aria-pressed",x===b));cb(b.dataset.v)}))}
 
+/* a list whose rows can be dragged by the handle; arrow keys on the handle move a row one place */
+const moved=(a,from,to)=>{a.splice(to,0,a.splice(from,1)[0])};
+const grip=(name,i,n)=>`<button type="button" class="grip" aria-label="Przesuń: ${esc(name)}, miejsce ${i+1} z ${n}"><svg viewBox="0 0 13 21" aria-hidden="true"><path d="M0 0h5v5H0zM8 0h5v5H8zM0 8h5v5H0zM8 8h5v5H8zM0 16h5v5H0zM8 16h5v5H8z"/></svg></button>`;
+function sortable(list,onMove){
+  const rows=[...list.children];
+  rows.forEach((row,from)=>{
+    const g=row.querySelector(".grip");
+    g.addEventListener("keydown",e=>{
+      const to=from+(e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0);if(to===from)return;
+      e.preventDefault();if(to>=0&&to<rows.length)onMove(from,to,true);
+    });
+    g.addEventListener("pointerdown",e=>{
+      if(e.button||rows.length<2||list.classList.contains("sorting"))return;e.preventDefault();
+      const box=list.closest(".box"),step=rows[1].offsetTop-rows[0].offsetTop,y0=e.clientY,s0=box.scrollTop;
+      let y=y0,to=from,tick=0,near=0;
+      try{g.setPointerCapture(e.pointerId)}catch(x){}
+      list.classList.add("sorting");row.classList.add("drag");buzz(15);
+      const place=()=>{
+        const d=Math.max(-from*step,Math.min((rows.length-1-from)*step,y-y0+box.scrollTop-s0)),t=from+Math.round(d/step);
+        row.style.transform=`translateY(${d}px)`;
+        if(t===to)return;to=t;buzz(8);
+        rows.forEach((r,i)=>{if(i!==from)r.style.transform=i>from&&i<=to?`translateY(${-step}px)`:i<from&&i>=to?`translateY(${step}px)`:""});
+      };
+      /* held near the edge for a moment, the sheet scrolls until that end of the list is in view */
+      const edge=()=>{
+        const b=box.getBoundingClientRect(),l=list.getBoundingClientRect(),up=y-b.top,down=b.bottom-y;
+        const v=down<48&&l.bottom>b.bottom-12?1+(48-down)/6:up<48&&l.top<b.top+12?-1-(48-up)/6:0;
+        if(!v)near=0;else if(!near)near=performance.now();else if(performance.now()-near>350){box.scrollTop+=Math.max(-10,Math.min(10,v));place()}
+        tick=requestAnimationFrame(edge);
+      };
+      tick=requestAnimationFrame(edge);
+      const go=ev=>{if(ev.pointerId===e.pointerId){y=ev.clientY;place()}};
+      const end=ev=>{
+        if(ev.pointerId!==e.pointerId)return;
+        cancelAnimationFrame(tick);g.removeEventListener("pointermove",go);["pointerup","pointercancel"].forEach(t=>g.removeEventListener(t,end));
+        list.classList.remove("sorting");row.classList.remove("drag");rows.forEach(r=>{r.style.transform=""});
+        if(ev.type==="pointerup"&&to!==from)onMove(from,to);
+      };
+      g.addEventListener("pointermove",go);["pointerup","pointercancel"].forEach(t=>g.addEventListener(t,end));
+    });
+  });
+}
+
 /* all variants share one grid cell, so the block is as tall as the longest one and nothing below it moves */
 function pick(stack,key){[...stack.children].forEach(el=>{const on=el.dataset.k===key;el.classList.toggle("off",!on);el.inert=!on;el.setAttribute("aria-hidden",on?"false":"true")})}
 function openSetup(cat){
   const hints={quick:"Jedna runda, bez liczenia graczy. Telefon krąży dowolnie.",teams:"Drużyny grają na zmianę. Jedna osoba z drużyny trzyma telefon, reszta podpowiada.",players:"Każdy gra za siebie. Pozostali podpowiadają, ranking na koniec."};
+  const T0=prefs.times[kindOf(cat)];
   const box=sheet(`
     <h3>${esc(cat.name)}</h3>
     <div class="field"><span class="lbl">Rodzaj rundy</span>${seg("rtype",[["time","Na czas"],["count","10 haseł"]],prefs.rtype)}<p class="hint stack" id="rtHint"><span data-k="time"></span><span data-k="count">Każde hasło ma własny czas. Gdy minie, hasło przechodzi jako pas.</span></p></div>
     <div class="stack" id="rtFields">
-      <div class="field" data-k="time"><span class="lbl">Czas rundy</span>${seg("time",[15,30,45,60,75,90,105,120].map(n=>[n,n+" s"]),prefs.time)}</div>
-      <div class="field" data-k="count"><span class="lbl">Czas na jedno hasło</span>${seg("wordTime",[5,10,15,20,30,60,90,120].map(n=>[n,n+" s"]),prefs.wordTime)}</div>
+      <div class="field" data-k="time"><span class="lbl">Czas rundy</span>${seg("time",ROUND_S.map(n=>[n,n+" s"]),T0.round)}</div>
+      <div class="field" data-k="count"><span class="lbl">Czas na jedno hasło</span>${seg("wordTime",WORD_S.map(n=>[n,n+" s"]),T0.word)}</div>
     </div>
     <div class="field"><span class="lbl">Tryb</span>${seg("mode",[["quick","Szybka gra"],["teams","Drużyny"],["players","Gracze"]],prefs.mode)}<p class="hint stack" id="modeHint">${Object.entries(hints).map(([k,t])=>`<span data-k="${k}">${t}</span>`).join("")}</p></div>
     <div id="partBox"></div>
     <div class="row"><button class="btn" id="sCancel">Anuluj</button><button class="btn primary" id="sGo">Graj</button></div>`,cat.c,"fixed");
-  function renderParts(){
+  function renderParts(focus){
     pick($("modeHint"),prefs.mode);
     const pb=$("partBox");
     if(prefs.mode==="quick"){pb.innerHTML="";return}
     const key=prefs.mode==="teams"?"teams":"players";const list=prefs[key];
-    pb.innerHTML=`<div class="field"><span class="lbl">${prefs.mode==="teams"?"Drużyny":"Gracze"}</span><div class="plist">${list.map((n,i)=>`<div class="prow"><input type="text" id="p${i}" value="${esc(n)}" maxlength="24" aria-label="Nazwa ${i+1}"><button class="x" data-del="${i}" aria-label="Usuń">×</button></div>`).join("")}</div><button class="link" id="pAdd">+ Dodaj</button></div>
+    pb.innerHTML=`<div class="field"><span class="lbl">${prefs.mode==="teams"?"Drużyny":"Gracze"}</span><div class="plist">${list.map((n,i)=>`<div class="prow">${grip(n||"bez nazwy",i,list.length)}<input type="text" id="p${i}" value="${esc(n)}" maxlength="24" aria-label="Nazwa ${i+1}"><button class="x" data-del="${i}" aria-label="Usuń">×</button></div>`).join("")}</div><button class="link" id="pAdd">+ Dodaj</button></div>
       <div class="field"><span class="lbl">Tury na ${prefs.mode==="teams"?"drużynę":"gracza"}</span>${seg("rounds",[[1,"1"],[2,"2"],[3,"3"],[5,"5"]],prefs.rounds)}</div>`;
     pb.querySelectorAll("input").forEach((inp,i)=>inp.addEventListener("input",()=>{list[i]=inp.value;savePrefs()}));
-    pb.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{if(list.length>2){list.splice(+b.dataset.del,1);savePrefs();renderParts()}}));
-    $("pAdd").addEventListener("click",()=>{if(list.length<10){list.push((prefs.mode==="teams"?"Drużyna ":"Gracz ")+(list.length+1));savePrefs();renderParts();const l=pb.querySelectorAll("input");l[l.length-1].focus()}});
+    sortable(pb.querySelector(".plist"),(from,to,key)=>{moved(list,from,to);savePrefs();renderParts(key?to:-1)});
+    if(focus>=0)pb.querySelectorAll(".grip")[focus].focus({preventScroll:true});
+    pb.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{if(list.length>2){list.splice(+b.dataset.del,1);savePrefs();renderParts(-1)}}));
+    $("pAdd").addEventListener("click",()=>{if(list.length<10){list.push((prefs.mode==="teams"?"Drużyna ":"Gracz ")+(list.length+1));savePrefs();renderParts(-1);const l=pb.querySelectorAll("input");l[l.length-1].focus()}});
     bindSeg(pb,"rounds",v=>{prefs.rounds=+v;savePrefs()});
   }
   function renderRt(){
     pick($("rtHint"),prefs.rtype);pick($("rtFields"),prefs.rtype);
   }
   bindSeg(box,"rtype",v=>{prefs.rtype=v;savePrefs();renderRt()});
-  bindSeg(box,"wordTime",v=>{prefs.wordTime=+v;savePrefs()});
+  bindSeg(box,"wordTime",v=>{T0.word=+v;savePrefs()});
   renderRt();
-  bindSeg(box,"time",v=>{prefs.time=+v;savePrefs()});
-  bindSeg(box,"mode",v=>{prefs.mode=v;savePrefs();renderParts()});
-  renderParts();
+  bindSeg(box,"time",v=>{T0.round=+v;savePrefs()});
+  bindSeg(box,"mode",v=>{prefs.mode=v;savePrefs();renderParts(-1)});
+  renderParts(-1);
   $("sCancel").addEventListener("click",closeSheet);
   $("sGo").addEventListener("click",()=>{audio();closeSheet();newGame(cat)});
 }
@@ -470,16 +539,36 @@ $("openSettings").addEventListener("click",openSettings);
 /* ---------- game ---------- */
 let G=null;
 function newGame(cat){
-  const parts=prefs.mode==="quick"?[{name:"",score:0}]:prefs[prefs.mode==="teams"?"teams":"players"].map((n,i)=>({name:n.trim()||((prefs.mode==="teams"?"Drużyna ":"Gracz ")+(i+1)),score:0}));
-  G={cat,deck:freshDeck(cat),di:0,mode:prefs.mode,parts,turn:0,total:prefs.mode==="quick"?1:parts.length*prefs.rounds,time:prefs.time,rtype:prefs.rtype,wordTime:prefs.wordTime,perRound:10};
+  const t=prefs.times[kindOf(cat)];
+  const parts=prefs.mode==="quick"?[{name:"",score:0,n:0}]:prefs[prefs.mode].map((raw,i)=>({raw,name:raw.trim()||((prefs.mode==="teams"?"Drużyna ":"Gracz ")+(i+1)),score:0,n:0}));
+  G={cat,deck:freshDeck(cat),di:0,mode:prefs.mode,parts,now:parts[0],turn:0,total:prefs.mode==="quick"?1:parts.length*prefs.rounds,time:t.round,rtype:prefs.rtype,wordTime:t.word,perRound:10};
   toReady();
 }
-const cur=()=>G.parts[G.turn%G.parts.length];
+const cur=()=>G.now;
+/* everyone plays once per lap, from the top of the list down; n = turns already played */
+const lap=()=>Math.min(...G.parts.map(p=>p.n));
+function setTurn(){
+  G.now=G.parts.find(p=>p.n===lap());
+  $("whoRow").hidden=G.mode==="quick";
+  $("readyWho").innerHTML=G.mode==="quick"?"":`Tura ${G.turn+1}/${G.total} · <b>${esc(cur().name)}</b>`;
+}
+/* someone changed seats during the game */
+function openOrder(){
+  sheet(`<h3>Kolejność</h3><div class="plist" id="ordList"></div><div class="row"><button class="btn primary" id="ordOk">Gotowe</button></div>`,G.cat.c);
+  const draw=focus=>{
+    const l=$("ordList"),n=lap();
+    l.innerHTML=G.parts.map((p,i)=>`<div class="prow">${grip(p.name,i,G.parts.length)}<div class="pname"><span>${esc(p.name)}</span>${p===G.now?'<em class="now">teraz</em>':p.n>n?"<em>już po</em>":""}</div></div>`).join("");
+    sortable(l,(from,to,key)=>{moved(G.parts,from,to);prefs[G.mode]=G.parts.map(p=>p.raw);savePrefs();setTurn();draw(key?to:-1)});
+    if(focus>=0)l.querySelectorAll(".grip")[focus].focus({preventScroll:true});
+  };
+  draw(-1);$("ordOk").addEventListener("click",closeSheet);
+}
+$("readyOrder").addEventListener("click",openOrder);
 function toReady(){
   const C=CTRL[prefs.control];
   $("lgOk").innerHTML=C.ok;$("lgPass").innerHTML=C.pass;
   $("readyHint").innerHTML=C.ready+'<span class="rot"> Obróć telefon poziomo.</span>';
-  $("readyWho").hidden=G.mode==="quick";$("readyWho").innerHTML=G.mode==="quick"?"":`Tura ${G.turn+1}/${G.total} · <b>${esc(cur().name)}</b>`;
+  setTurn();
   $("readyCat").textContent=G.cat.name;
   ["ready","arm","countdown"].forEach(id=>$(id).style.setProperty("--c",G.cat.c));
   show("ready");
@@ -593,7 +682,7 @@ function endRound(){
   cancelAnimationFrame(raf);const res=R.res;R=null;
   $("play").classList.remove("ok","pass");
   sfx.end();buzz([200,80,200]);
-  const pts=res.filter(r=>r.ok).length;cur().score+=pts;
+  const pts=res.filter(r=>r.ok).length;cur().score+=pts;cur().n++;
   $("sumTitle").textContent=G.rtype==="count"?"Koniec rundy":"Koniec czasu";
   $("sumWho").innerHTML=G.mode==="quick"?esc(G.cat.name):`Tura ${G.turn+1}/${G.total} · <b>${esc(cur().name)}</b>`;
   $("sumPts").innerHTML=G.rtype==="count"?`${pts}<small>&nbsp;/&nbsp;${G.perRound}</small>`:`${pts}<small>pkt</small>`;
@@ -615,7 +704,7 @@ function showFinal(){
   show("final");
 }
 $("finMenu").addEventListener("click",()=>show("home"));
-$("finAgain").addEventListener("click",()=>{G.parts.forEach(p=>p.score=0);G.turn=0;toReady()});
+$("finAgain").addEventListener("click",()=>{G.parts.forEach(p=>{p.score=0;p.n=0});G.turn=0;toReady()});
 
 /* ---------- sensors, fullscreen, wake lock ---------- */
 let sensorsOn=false,motionSeen=false;
